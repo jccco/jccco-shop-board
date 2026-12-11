@@ -18,6 +18,7 @@
       --text-secondary: #475569;
       --text-muted: #64748B;
       --blue: #2563EB;
+      --blue-hover: #1D4ED8;
       --blue-soft: #EFF6FF;
       --blue-border: #BFDBFE;
       --amber-soft: #FEF9E7;
@@ -268,15 +269,27 @@
       line-height: 1.3;
     }
 
-    .note-pill {
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--blue);
-      background: var(--blue-soft);
-      border: 1px solid var(--blue-border);
-      padding: 2px 7px;
+    .info-btn {
+      width: 20px;
+      height: 20px;
       border-radius: 999px;
+      background: var(--blue);
+      color: #FFFFFF;
+      font-family: Georgia, 'Times New Roman', serif;
+      font-style: italic;
+      font-weight: 700;
+      font-size: 13px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       flex-shrink: 0;
+      box-shadow: 0 1px 2px rgba(37, 99, 235, 0.25);
+    }
+
+    .task-item.has-note:hover .info-btn,
+    .task-item.has-note:focus-visible .info-btn {
+      background: var(--blue-hover);
     }
 
     .right-stack {
@@ -720,12 +733,13 @@
               <span class="checkbox-box"></span>
               <span class="task-text">${escapeHtml(item.title)}</span>
             </div>
-            ${hasNote ? '<span class="note-pill">Note</span>' : ''}
+            ${hasNote ? '<span class="info-btn" aria-hidden="true">i</span>' : ''}
           `;
 
           if (hasNote) {
             li.tabIndex = 0;
             li.setAttribute('role', 'button');
+            li.setAttribute('aria-label', `${item.title} — additional info available`);
             li.addEventListener('click', () => openTaskModal(item.title, item.description));
             li.addEventListener('keydown', (e) => {
               if (e.key === 'Enter' || e.key === ' ') {
