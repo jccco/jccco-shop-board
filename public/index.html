@@ -316,30 +316,28 @@
     }
 
     .info-btn {
-      width: 22px;
-      height: 22px;
+      width: 20px;
+      height: 20px;
       border-radius: 999px;
-      border: 1.5px solid #93C5FD;
-      background: rgba(239, 246, 255, 0.55);
-      color: var(--blue);
+      border: none;
+      background: var(--blue);
+      color: #FFFFFF;
       font-family: Georgia, 'Times New Roman', serif;
       font-style: italic;
       font-weight: 700;
-      font-size: 14px;
+      font-size: 13px;
       line-height: 1;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
       cursor: pointer;
-      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      box-shadow: 0 1px 2px rgba(37, 99, 235, 0.25);
     }
 
     .info-btn:hover,
     .info-btn:focus-visible {
-      background: var(--blue-soft);
-      border-color: var(--blue);
-      color: var(--blue-hover);
+      background: var(--blue-hover);
       outline: none;
     }
 
@@ -611,7 +609,6 @@
     ];
 
     const ALL_STRIP_WORDS = CATEGORIES.flatMap((c) => c.stripWords);
-    const SEPARATORS = [' - ', ': ', ' – ', ' — '];
 
     function safeGetJson(key, fallback) {
       try {
@@ -705,19 +702,10 @@
 
     function stripRedundantPrefix(text, words = ALL_STRIP_WORDS) {
       let cleaned = text.trim();
-      const lowerCleaned = cleaned.toLowerCase();
-      for (const rawWord of words) {
-        const word = rawWord.toLowerCase();
-        if (lowerCleaned.startsWith(word)) {
-          const rest = cleaned.slice(word.length);
-          for (const sep of SEPARATORS) {
-            if (rest.startsWith(sep)) {
-              cleaned = rest.slice(sep.length).trim();
-              break;
-            }
-          }
-          break;
-        }
+      for (const word of words) {
+        const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\\\$&');
+        const pattern = new RegExp(`^${escaped}\\s*[-:–—]\\s*`, 'i');
+        cleaned = cleaned.replace(pattern, '').trim();
       }
       if (cleaned.length > 0) {
         cleaned = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
@@ -947,4 +935,77 @@
       const weekContainer = document.getElementById('week-ahead');
       const upcomingRows = [];
 
-      for (let offset = 1
+      for (let offset = 1; offset <= 6; offset++) {
+        const key = addDaysToKey(todayKey, offset);
+        const dayItems = data.items
+          .filter((i) => i.dateKey === key)
+          .sort((a, b) => a.sortMs - b.sortMs);
+        if (dayItems.length === 0) continue;
+
+        const { weekday, monthDay } = formatDayHeader(key);
+        const chips = dayItems
+          .map((item) => {
+            const label = item.isAllDay
+              ? cleanWeekChipTitle(item.title)
+              : `${item.startTime} · ${item.title}`;
+            return `<span class="mini-chip">${escapeHtml(label)}</span>`;
+          })
+          .join('');
+
+        upcomingRows.push(`
+          <div class="day-row">
+            <div>
+              <div class="day-label">${weekday}</div>
+              <div class="day-sub">${monthDay}</div>
+            </div>
+            <div class="day-items">${chips}</div>
+          </div>
+        `);
+      }
+
+      weekContainer.innerHTML =
+        upcomingRows.length > 0
+          ? upcomingRows.join('')
+          : '<div class="empty-state">Nothing scheduled in the next 6 days.</div>';
+    }
+
+    async function loadBoard() {
+      const notice = document.getElementById('sync-notice');
+      const cached = safeGetJson('jccco_board_cache', null);
+      if (cached) {
+        renderBoardData(cached);
+      }
+
+      try {
+        const res = await fetch('/api/events', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data || !Array.isArray(data.items)) {
+          throw new Error('Invalid events payload');
+        }
+
+        safeSetJson('jccco_board_cache', data);
+        notice.style.display = 'none';
+        renderBoardData(data);
+      } catch (err) {
+        console.error('Board refresh error:', err);
+        if (cached) {
+          notice.style.display = 'block';
+        } else {
+          document.getElementById('task-groups').innerHTML =
+            '<div class="empty-state">Could not load tasks right now. Retrying automatically…</div>';
+          document.getElementById('today-schedule').innerHTML =
+            '<div class="empty-state">Retrying today\'s events…</div>';
+          document.getElementById('week-ahead').innerHTML =
+            '<div class="empty-state">Retrying upcoming days…</div>';
+        }
+      }
+    }
+
+    updateClock();
+    setInterval(updateClock, 15000);
+    loadBoard();
+    setInterval(loadBoard, 120000);
+  </script>
+</body>
+</html>
