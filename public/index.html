@@ -21,6 +21,9 @@
       --blue-hover: #1D4ED8;
       --blue-soft: #EFF6FF;
       --blue-border: #BFDBFE;
+      --green: #15803D;
+      --green-soft: #F0FDF4;
+      --green-border: #BBF7D0;
       --amber-soft: #FEF9E7;
       --amber-border: #FDE68A;
       --amber-text: #92400E;
@@ -168,6 +171,31 @@
       color: var(--blue);
     }
 
+    .count-badge.done {
+      background: var(--green-soft);
+      color: var(--green);
+      border: 1px solid var(--green-border);
+    }
+
+    .all-done-banner {
+      background: var(--green-soft);
+      border: 1px solid var(--green-border);
+      color: var(--green);
+      font-size: 14px;
+      font-weight: 700;
+      padding: 11px 14px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .all-done-banner.visible {
+      display: flex;
+    }
+
     .task-groups {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -207,13 +235,20 @@
     }
 
     .group-count {
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
-      color: var(--text-muted);
+      color: var(--text-secondary);
       background: var(--surface);
       border: 1px solid var(--border);
-      padding: 1px 7px;
+      padding: 2px 8px;
       border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .group-count.complete {
+      color: var(--green);
+      background: var(--green-soft);
+      border-color: var(--green-border);
     }
 
     .task-list {
@@ -232,18 +267,17 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
+      transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
     }
 
-    .task-item.has-note {
-      cursor: pointer;
-      transition: border-color 0.15s ease, background-color 0.15s ease;
+    .task-item.completed {
+      background: var(--surface-muted);
+      opacity: 0.72;
     }
 
-    .task-item.has-note:hover,
-    .task-item.has-note:focus-visible {
-      border-color: var(--blue-border);
-      background: var(--blue-soft);
-      outline: none;
+    .task-item.completed .task-text {
+      text-decoration: line-through;
+      color: var(--text-muted);
     }
 
     .task-left {
@@ -251,15 +285,27 @@
       align-items: center;
       gap: 10px;
       min-width: 0;
+      cursor: pointer;
     }
 
     .checkbox-box {
-      width: 16px;
-      height: 16px;
+      width: 17px;
+      height: 17px;
       border: 2px solid var(--text-muted);
       border-radius: 4px;
       flex-shrink: 0;
       background: var(--surface);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #FFFFFF;
+    }
+
+    .task-item.completed .checkbox-box {
+      background: var(--green);
+      border-color: var(--green);
     }
 
     .task-text {
@@ -273,6 +319,7 @@
       width: 20px;
       height: 20px;
       border-radius: 999px;
+      border: none;
       background: var(--blue);
       color: #FFFFFF;
       font-family: Georgia, 'Times New Roman', serif;
@@ -284,12 +331,14 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
+      cursor: pointer;
       box-shadow: 0 1px 2px rgba(37, 99, 235, 0.25);
     }
 
-    .task-item.has-note:hover .info-btn,
-    .task-item.has-note:focus-visible .info-btn {
+    .info-btn:hover,
+    .info-btn:focus-visible {
       background: var(--blue-hover);
+      outline: none;
     }
 
     .right-stack {
@@ -399,6 +448,7 @@
       border-radius: 8px;
       margin-bottom: 10px;
       display: none;
+      flex-shrink: 0;
     }
 
     /* Task detail modal */
@@ -491,10 +541,14 @@
         <div class="panel-header">
           <div class="panel-title-wrap">
             <h2 class="panel-title">Today's Tasks</h2>
-            <span class="count-badge blue" id="task-count">0</span>
+            <span class="count-badge blue" id="task-count">0/0</span>
           </div>
         </div>
         <div class="notice-banner" id="sync-notice">Showing cached schedule while refreshing feed…</div>
+        <div class="all-done-banner" id="all-done-banner">
+          <span>🎉</span>
+          <span>All tasks complete for the day. Good job!</span>
+        </div>
         <div class="task-groups" id="task-groups">
           <div class="empty-state">Loading today's tasks…</div>
         </div>
@@ -540,6 +594,8 @@
 
   <script>
     let activeTimeZone = 'America/Chicago';
+    let latestBoardData = null;
+    let completedSet = new Set();
 
     const CATEGORIES = [
       { key: 'open', label: '☕ Open', prefixes: ['☕'], stripWords: ['open', 'opening'] },
@@ -554,21 +610,55 @@
 
     const ALL_STRIP_WORDS = CATEGORIES.flatMap((c) => c.stripWords);
 
-    function safeGetCache() {
+    function safeGetJson(key, fallback) {
       try {
-        const raw = window.localStorage && window.localStorage.getItem('jccco_board_cache');
-        return raw ? JSON.parse(raw) : null;
+        const raw = window.localStorage && window.localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
       } catch (_) {
-        return null;
+        return fallback;
       }
     }
 
-    function safeSetCache(data) {
+    function safeSetJson(key, value) {
       try {
         if (window.localStorage) {
-          window.localStorage.setItem('jccco_board_cache', JSON.stringify(data));
+          window.localStorage.setItem(key, JSON.stringify(value));
         }
       } catch (_) {}
+    }
+
+    function loadCompletedForDate(dateKey) {
+      const stored = safeGetJson('jccco_completed_tasks', {});
+      if (stored && stored.dateKey === dateKey && Array.isArray(stored.ids)) {
+        completedSet = new Set(stored.ids);
+      } else {
+        completedSet = new Set();
+      }
+    }
+
+    function saveCompletedForDate(dateKey) {
+      safeSetJson('jccco_completed_tasks', {
+        dateKey,
+        ids: Array.from(completedSet),
+      });
+    }
+
+    function makeTaskKey(dateKey, categoryKey, title) {
+      return `${dateKey}::${categoryKey}::${title}`;
+    }
+
+    function toggleTaskComplete(taskKey) {
+      if (completedSet.has(taskKey)) {
+        completedSet.delete(taskKey);
+      } else {
+        completedSet.add(taskKey);
+      }
+      if (latestBoardData && latestBoardData.todayKey) {
+        saveCompletedForDate(latestBoardData.todayKey);
+      }
+      if (latestBoardData) {
+        renderBoardData(latestBoardData);
+      }
     }
 
     function escapeHtml(str) {
@@ -683,25 +773,44 @@
     function renderBoardData(data) {
       if (!data || !Array.isArray(data.items)) return;
 
+      latestBoardData = data;
       activeTimeZone = data.timeZone || 'America/Chicago';
       updateClock();
 
       const todayKey = data.todayKey;
-      const todayItems = data.items.filter((i) => i.dateKey === todayKey);
+      loadCompletedForDate(todayKey);
 
+      const todayItems = data.items.filter((i) => i.dateKey === todayKey);
       const todayTasks = todayItems.filter((i) => i.isAllDay);
-      document.getElementById('task-count').textContent = String(todayTasks.length);
 
       const grouped = new Map();
       for (const cat of CATEGORIES) grouped.set(cat.key, []);
 
+      let totalTaskCount = 0;
+      let totalCompletedCount = 0;
+
       for (const task of todayTasks) {
         const { category, cleanText } = categorizeTask(task.title);
+        const taskKey = makeTaskKey(todayKey, category.key, cleanText);
+        const isDone = completedSet.has(taskKey);
+        totalTaskCount++;
+        if (isDone) totalCompletedCount++;
+
         grouped.get(category.key).push({
+          taskKey,
           title: cleanText,
           description: (task.description || '').trim(),
+          done: isDone,
         });
       }
+
+      const mainCountBadge = document.getElementById('task-count');
+      mainCountBadge.textContent = `${totalCompletedCount}/${totalTaskCount}`;
+      mainCountBadge.classList.toggle('done', totalTaskCount > 0 && totalCompletedCount === totalTaskCount);
+      mainCountBadge.classList.toggle('blue', !(totalTaskCount > 0 && totalCompletedCount === totalTaskCount));
+
+      const allDoneBanner = document.getElementById('all-done-banner');
+      allDoneBanner.classList.toggle('visible', totalTaskCount > 0 && totalCompletedCount === totalTaskCount);
 
       const groupsContainer = document.getElementById('task-groups');
       groupsContainer.innerHTML = '';
@@ -712,12 +821,16 @@
         if (!list || list.length === 0) continue;
         renderedGroups++;
 
+        const groupDone = list.filter((t) => t.done).length;
+        const groupTotal = list.length;
+        const isGroupComplete = groupTotal > 0 && groupDone === groupTotal;
+
         const card = document.createElement('div');
         card.className = 'group-card';
         card.innerHTML = `
           <div class="group-header">
             <span class="group-title">${cat.label}</span>
-            <span class="group-count">${list.length}</span>
+            <span class="group-count ${isGroupComplete ? 'complete' : ''}">${groupDone}/${groupTotal}</span>
           </div>
           <ul class="task-list"></ul>
         `;
@@ -726,27 +839,39 @@
         for (const item of list) {
           const li = document.createElement('li');
           const hasNote = Boolean(item.description);
-          li.className = hasNote ? 'task-item has-note' : 'task-item';
+          li.className = ['task-item', item.done ? 'completed' : '', hasNote ? 'has-note' : '']
+            .filter(Boolean)
+            .join(' ');
 
-          li.innerHTML = `
-            <div class="task-left">
-              <span class="checkbox-box"></span>
-              <span class="task-text">${escapeHtml(item.title)}</span>
-            </div>
-            ${hasNote ? '<span class="info-btn" aria-hidden="true">i</span>' : ''}
+          const leftDiv = document.createElement('div');
+          leftDiv.className = 'task-left';
+          leftDiv.tabIndex = 0;
+          leftDiv.setAttribute('role', 'checkbox');
+          leftDiv.setAttribute('aria-checked', String(item.done));
+          leftDiv.innerHTML = `
+            <span class="checkbox-box">${item.done ? '✓' : ''}</span>
+            <span class="task-text">${escapeHtml(item.title)}</span>
           `;
+          leftDiv.addEventListener('click', () => toggleTaskComplete(item.taskKey));
+          leftDiv.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              toggleTaskComplete(item.taskKey);
+            }
+          });
+          li.appendChild(leftDiv);
 
           if (hasNote) {
-            li.tabIndex = 0;
-            li.setAttribute('role', 'button');
-            li.setAttribute('aria-label', `${item.title} — additional info available`);
-            li.addEventListener('click', () => openTaskModal(item.title, item.description));
-            li.addEventListener('keydown', (e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                openTaskModal(item.title, item.description);
-              }
+            const infoBtn = document.createElement('button');
+            infoBtn.type = 'button';
+            infoBtn.className = 'info-btn';
+            infoBtn.setAttribute('aria-label', `${item.title} — additional info`);
+            infoBtn.textContent = 'i';
+            infoBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              openTaskModal(item.title, item.description);
             });
+            li.appendChild(infoBtn);
           }
 
           ul.appendChild(li);
@@ -757,7 +882,7 @@
 
       if (renderedGroups === 0) {
         groupsContainer.innerHTML =
-          '<div class="empty-state">All tasks checked off for today.</div>';
+          '<div class="empty-state">No tasks scheduled for today.</div>';
       }
 
       const timedToday = todayItems
@@ -825,7 +950,7 @@
 
     async function loadBoard() {
       const notice = document.getElementById('sync-notice');
-      const cached = safeGetCache();
+      const cached = safeGetJson('jccco_board_cache', null);
       if (cached) {
         renderBoardData(cached);
       }
@@ -838,7 +963,7 @@
           throw new Error('Invalid events payload');
         }
 
-        safeSetCache(data);
+        safeSetJson('jccco_board_cache', data);
         notice.style.display = 'none';
         renderBoardData(data);
       } catch (err) {
