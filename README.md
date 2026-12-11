@@ -7,9 +7,10 @@ A landscape digital operations display for **Johnson City Coffee Co.** (`https:/
 ## What Can Break the Board (Quick Checklist)
 
 ### 1. Google Tasks → Apps Script (`Code.gs`)
-- A task list (such as **Orders**) is missing from `TASK_LISTS` in Apps Script, or its emoji/prefix does not match `CATEGORIES` in `public/index.html`.
-- The Apps Script sync function has not run yet—run it manually if you do not want to wait for the scheduled trigger.
-- `CALENDAR_ID` in Apps Script points to a different calendar than the public `.ics` feed used by Vercel.
+- `CALENDAR_ID` in `Code.gs` is reset, blank, or still on a placeholder instead of `'johnsoncitycoffeeco@gmail.com'`, causing `Error: Calendar not found. Check CALENDAR_ID.` in `syncTasksToPublicCalendar`.
+- A task list (such as **Orders**) is missing from `TASK_LISTS` in `Code.gs`, or its emoji/prefix does not match `CATEGORIES` in `public/index.html`.
+- The `syncTasksToPublicCalendar` function in Apps Script has not run yet—run it manually if you do not want to wait for the scheduled trigger.
+- The Tasks advanced service isn't enabled or authorized in Apps Script.
 
 ### 2. Public Google Calendar & `.ics` Feed
 - The target Google Calendar is not set to public, or `ICAL_URL` in Vercel is not set to that calendar's **Public address in iCal format** (`...basic.ics`).
@@ -35,10 +36,10 @@ A landscape digital operations display for **Johnson City Coffee Co.** (`https:/
 ## How the System Works
 
 1. **Google Tasks** holds recurring and dated operational checklists across shift/category lists.
-2. **Google Apps Script (`Code.gs`)** reads open tasks from Google Tasks, strips redundant list prefixes (such as `Maintenance - `), attaches emoji prefixes, and syncs them into a dedicated **public Google Calendar** (alongside regular timed calendar events).
+2. **Google Apps Script (`Code.gs`)** runs `syncTasksToPublicCalendar()` to read open tasks from Google Tasks, strips redundant list prefixes (such as `Maintenance - `), attaches emoji prefixes, and syncs them as public all-day events into `CALENDAR_ID` (`johnsoncitycoffeeco@gmail.com`) alongside regular timed calendar events.
 3. **Vercel Serverless Function (`api/events.js`)** fetches the public Google Calendar `.ics` feed, expands recurring events across a rolling window, separates all-day tasks from timed events, formats dates/times for Central Time (`America/Chicago`), and caches results briefly.
 4. **Frontend Board (`public/index.html`)** renders a 2-column landscape layout:
-   - **Left:** Today's tasks grouped by category with optional task notes/descriptions.
+   - **Left:** Today's tasks grouped by category showing clean titles (with a `Note` badge and click/tap modal when a task has a description).
    - **Right:** Today's events (timed calendar items with start/end times) stacked above the **Week Ahead** (next 6 days).
 
 ---
@@ -49,6 +50,7 @@ A landscape digital operations display for **Johnson City Coffee Co.** (`https:/
 ├── api/
 │   └── events.js        # Fetches & parses public .ics feed, handles timezones & caching
 ├── public/
-│   └── index.html       # Landscape shop display UI & client-side cleanup/rendering
+│   └── index.html       # Landscape shop display UI, note modal & client-side rendering
+├── Code.gs              # Google Apps Script syncing Google Tasks to Google Calendar
 ├── package.json         # Dependencies (node-ical)
 └── README.md            # This documentation file
