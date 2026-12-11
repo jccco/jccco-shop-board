@@ -345,4 +345,669 @@
 
     .right-stack {
       display: flex;
-      flex
+      flex-direction: column;
+      gap: 16px;
+      min-height: 0;
+    }
+
+    .schedule-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+    }
+
+    .event-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--blue);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+
+    .event-name {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .event-time {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--blue);
+      background: var(--blue-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .week-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+    }
+
+    .day-row {
+      display: grid;
+      grid-template-columns: 104px 1fr;
+      gap: 12px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      align-items: center;
+    }
+
+    .day-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .day-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .day-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .mini-chip {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: 7px;
+    }
+
+    .empty-state {
+      font-size: 14px;
+      color: var(--text-muted);
+      padding: 8px 4px;
+    }
+
+    .notice-banner {
+      background: var(--amber-soft);
+      border: 1px solid var(--amber-border);
+      color: var(--amber-text);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      display: none;
+      flex-shrink: 0;
+    }
+
+    /* Task detail modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      max-width: 540px;
+      width: 100%;
+      padding: 22px 24px;
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.18);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .modal-title {
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.3;
+    }
+
+    .modal-close {
+      background: var(--surface-pill);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .modal-close:hover {
+      background: var(--border);
+      color: var(--text);
+    }
+
+    .modal-body {
+      font-size: 15px;
+      line-height: 1.55;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="board">
+    <header>
+      <div class="brand">
+        <h1>JCCCo Daily Board</h1>
+        <span class="header-pill">Shop Operations · CT</span>
+      </div>
+      <div class="clock-wrap">
+        <span id="date-display">Loading...</span>
+        <span id="time-display">--:--</span>
+      </div>
+    </header>
+
+    <main class="split">
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h2 class="panel-title">Today's Tasks</h2>
+            <span class="count-badge blue" id="task-count">0 left</span>
+          </div>
+        </div>
+        <div class="notice-banner" id="sync-notice">Showing cached schedule while refreshing feed…</div>
+        <div class="all-done-banner" id="all-done-banner">
+          <span>🎉</span>
+          <span>All tasks complete for the day. Good job!</span>
+        </div>
+        <div class="task-groups" id="task-groups">
+          <div class="empty-state">Loading today's tasks…</div>
+        </div>
+      </section>
+
+      <div class="right-stack">
+        <section class="panel" style="flex: 0.9;">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <h2 class="panel-title">Today's Events</h2>
+              <span class="count-badge blue" id="today-event-count">0</span>
+            </div>
+          </div>
+          <div class="schedule-list" id="today-schedule">
+            <div class="empty-state">Loading today's events…</div>
+          </div>
+        </section>
+
+        <section class="panel" style="flex: 1.2;">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <h2 class="panel-title">Week Ahead</h2>
+              <span class="count-badge">Next 6 Days</span>
+            </div>
+          </div>
+          <div class="week-list" id="week-ahead">
+            <div class="empty-state">Loading upcoming days…</div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="task-modal" role="dialog" aria-modal="true" aria-labelledby="modal-task-title">
+    <div class="modal-card">
+      <div class="modal-top">
+        <h3 class="modal-title" id="modal-task-title"></h3>
+        <button class="modal-close" id="modal-close-btn" type="button">Close</button>
+      </div>
+      <div class="modal-body" id="modal-task-note"></div>
+    </div>
+  </div>
+
+  <script>
+    let activeTimeZone = 'America/Chicago';
+    let latestBoardData = null;
+    let completedSet = new Set();
+
+    const CATEGORIES = [
+      { key: 'open', label: '☕ Open', prefixes: ['☕'], stripWords: ['open', 'opening'] },
+      { key: 'midday', label: '☀️ Mid-Day', prefixes: ['☀️', '☀'], stripWords: ['mid-day', 'midday', 'mid day'] },
+      { key: 'close', label: '🌙 Close', prefixes: ['🌙'], stripWords: ['close', 'closing'] },
+      { key: 'orders', label: '📦 Orders', prefixes: ['📦'], stripWords: ['orders', 'order', 'ordering'] },
+      { key: 'maintenance', label: '🔧 Maintenance', prefixes: ['🔧'], stripWords: ['maintenance'] },
+      { key: 'deepclean', label: '🧹 Deep Clean', prefixes: ['🧹'], stripWords: ['deep clean', 'deep-clean'] },
+      { key: 'downtime', label: '⏰ Downtime', prefixes: ['⏰'], stripWords: ['downtime', 'down time'] },
+      { key: 'general', label: '📌 Shop Tasks', prefixes: ['📌'], stripWords: ['jccco tasks', 'shop tasks'] },
+    ];
+
+    const ALL_STRIP_WORDS = CATEGORIES.flatMap((c) => c.stripWords);
+
+    function safeGetJson(key, fallback) {
+      try {
+        const raw = window.localStorage && window.localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    function safeSetJson(key, value) {
+      try {
+        if (window.localStorage) {
+          window.localStorage.setItem(key, JSON.stringify(value));
+        }
+      } catch (_) {}
+    }
+
+    function loadCompletedForDate(dateKey) {
+      const stored = safeGetJson('jccco_completed_tasks', {});
+      if (stored && stored.dateKey === dateKey && Array.isArray(stored.ids)) {
+        completedSet = new Set(stored.ids);
+      } else {
+        completedSet = new Set();
+      }
+    }
+
+    function saveCompletedForDate(dateKey) {
+      safeSetJson('jccco_completed_tasks', {
+        dateKey,
+        ids: Array.from(completedSet),
+      });
+    }
+
+    function hasSeenTasksToday(dateKey) {
+      const seen = safeGetJson('jccco_had_tasks_today', {});
+      return Boolean(seen && seen.dateKey === dateKey && seen.hadTasks);
+    }
+
+    function markSeenTasksToday(dateKey) {
+      safeSetJson('jccco_had_tasks_today', {
+        dateKey,
+        hadTasks: true,
+      });
+    }
+
+    function makeTaskKey(dateKey, categoryKey, title) {
+      return `${dateKey}::${categoryKey}::${title}`;
+    }
+
+    function toggleTaskComplete(taskKey) {
+      if (completedSet.has(taskKey)) {
+        completedSet.delete(taskKey);
+      } else {
+        completedSet.add(taskKey);
+      }
+      if (latestBoardData && latestBoardData.todayKey) {
+        saveCompletedForDate(latestBoardData.todayKey);
+      }
+      if (latestBoardData) {
+        renderBoardData(latestBoardData);
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function openTaskModal(title, description) {
+      const modal = document.getElementById('task-modal');
+      document.getElementById('modal-task-title').textContent = title;
+      document.getElementById('modal-task-note').textContent = description;
+      modal.classList.add('open');
+    }
+
+    function closeTaskModal() {
+      document.getElementById('task-modal').classList.remove('open');
+    }
+
+    document.getElementById('modal-close-btn').addEventListener('click', closeTaskModal);
+    document.getElementById('task-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'task-modal') closeTaskModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeTaskModal();
+    });
+
+    function stripRedundantPrefix(text, words = ALL_STRIP_WORDS) {
+      let cleaned = text.trim();
+      for (const word of words) {
+        const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const pattern = new RegExp(`^${escaped}\\s*[-:–—]\\s*`, 'i');
+        cleaned = cleaned.replace(pattern, '').trim();
+      }
+      if (cleaned.length > 0) {
+        cleaned = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+      }
+      return cleaned;
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('date-display').textContent = now.toLocaleDateString('en-US', {
+        timeZone: activeTimeZone,
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+      });
+      document.getElementById('time-display').textContent = now.toLocaleTimeString('en-US', {
+        timeZone: activeTimeZone,
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+    }
+
+    function categorizeTask(title) {
+      const trimmed = title.trim();
+      for (const cat of CATEGORIES) {
+        for (const prefix of cat.prefixes) {
+          if (trimmed.startsWith(prefix)) {
+            const withoutEmoji = trimmed.slice(prefix.length).trim();
+            return {
+              category: cat,
+              cleanText: stripRedundantPrefix(withoutEmoji, cat.stripWords),
+            };
+          }
+        }
+      }
+      return {
+        category: CATEGORIES[CATEGORIES.length - 1],
+        cleanText: stripRedundantPrefix(trimmed),
+      };
+    }
+
+    function cleanWeekChipTitle(title) {
+      const trimmed = title.trim();
+      for (const cat of CATEGORIES) {
+        for (const prefix of cat.prefixes) {
+          if (trimmed.startsWith(prefix)) {
+            const withoutEmoji = trimmed.slice(prefix.length).trim();
+            return `${prefix} ${stripRedundantPrefix(withoutEmoji, cat.stripWords)}`;
+          }
+        }
+      }
+      return stripRedundantPrefix(trimmed);
+    }
+
+    function formatDayHeader(dateKey) {
+      const [y, m, d] = dateKey.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+      return {
+        weekday: dt.toLocaleDateString('en-US', { timeZone: activeTimeZone, weekday: 'short' }),
+        monthDay: dt.toLocaleDateString('en-US', { timeZone: activeTimeZone, month: 'short', day: 'numeric' }),
+      };
+    }
+
+    function addDaysToKey(dateKey, offset) {
+      const [y, m, d] = dateKey.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d + offset, 12, 0, 0));
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: activeTimeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).formatToParts(dt);
+      const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+      return `${map.year}-${map.month}-${map.day}`;
+    }
+
+    function renderBoardData(data) {
+      if (!data || !Array.isArray(data.items)) return;
+
+      latestBoardData = data;
+      activeTimeZone = data.timeZone || 'America/Chicago';
+      updateClock();
+
+      const todayKey = data.todayKey;
+      loadCompletedForDate(todayKey);
+
+      const todayItems = data.items.filter((i) => i.dateKey === todayKey);
+      const todayTasks = todayItems.filter((i) => i.isAllDay);
+
+      if (todayTasks.length > 0) {
+        markSeenTasksToday(todayKey);
+      }
+
+      const grouped = new Map();
+      for (const cat of CATEGORIES) grouped.set(cat.key, []);
+
+      let totalOpenFeedTasks = 0;
+      let totalRemainingTasks = 0;
+
+      for (const task of todayTasks) {
+        const { category, cleanText } = categorizeTask(task.title);
+        const taskKey = makeTaskKey(todayKey, category.key, cleanText);
+        const isDone = completedSet.has(taskKey);
+        totalOpenFeedTasks++;
+        if (!isDone) totalRemainingTasks++;
+
+        grouped.get(category.key).push({
+          taskKey,
+          title: cleanText,
+          description: (task.description || '').trim(),
+          done: isDone,
+        });
+      }
+
+      const hadTasksToday = totalOpenFeedTasks > 0 || hasSeenTasksToday(todayKey);
+      const allComplete = hadTasksToday && totalRemainingTasks === 0;
+
+      const mainCountBadge = document.getElementById('task-count');
+      mainCountBadge.textContent = allComplete ? 'All done' : `${totalRemainingTasks} left`;
+      mainCountBadge.classList.toggle('done', allComplete);
+      mainCountBadge.classList.toggle('blue', !allComplete);
+
+      const allDoneBanner = document.getElementById('all-done-banner');
+      allDoneBanner.classList.toggle('visible', allComplete);
+
+      const groupsContainer = document.getElementById('task-groups');
+      groupsContainer.innerHTML = '';
+
+      let renderedGroups = 0;
+      for (const cat of CATEGORIES) {
+        const list = grouped.get(cat.key);
+        if (!list || list.length === 0) continue;
+        renderedGroups++;
+
+        const remainingInGroup = list.filter((t) => !t.done).length;
+        const isGroupComplete = remainingInGroup === 0;
+
+        const card = document.createElement('div');
+        card.className = 'group-card';
+        card.innerHTML = `
+          <div class="group-header">
+            <span class="group-title">${cat.label}</span>
+            <span class="group-count ${isGroupComplete ? 'complete' : ''}">${
+              isGroupComplete ? 'Done' : `${remainingInGroup} left`
+            }</span>
+          </div>
+          <ul class="task-list"></ul>
+        `;
+
+        const ul = card.querySelector('.task-list');
+        for (const item of list) {
+          const li = document.createElement('li');
+          const hasNote = Boolean(item.description);
+          li.className = ['task-item', item.done ? 'completed' : '', hasNote ? 'has-note' : '']
+            .filter(Boolean)
+            .join(' ');
+
+          const leftDiv = document.createElement('div');
+          leftDiv.className = 'task-left';
+          leftDiv.tabIndex = 0;
+          leftDiv.setAttribute('role', 'checkbox');
+          leftDiv.setAttribute('aria-checked', String(item.done));
+          leftDiv.innerHTML = `
+            <span class="checkbox-box">${item.done ? '✓' : ''}</span>
+            <span class="task-text">${escapeHtml(item.title)}</span>
+          `;
+          leftDiv.addEventListener('click', () => toggleTaskComplete(item.taskKey));
+          leftDiv.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              toggleTaskComplete(item.taskKey);
+            }
+          });
+          li.appendChild(leftDiv);
+
+          if (hasNote) {
+            const infoBtn = document.createElement('button');
+            infoBtn.type = 'button';
+            infoBtn.className = 'info-btn';
+            infoBtn.setAttribute('aria-label', `${item.title} — additional info`);
+            infoBtn.textContent = 'i';
+            infoBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              openTaskModal(item.title, item.description);
+            });
+            li.appendChild(infoBtn);
+          }
+
+          ul.appendChild(li);
+        }
+
+        groupsContainer.appendChild(card);
+      }
+
+      if (renderedGroups === 0) {
+        groupsContainer.innerHTML = allComplete
+          ? '<div class="empty-state">Nothing left on today\'s checklist.</div>'
+          : '<div class="empty-state">No tasks scheduled for today.</div>';
+      }
+
+      const timedToday = todayItems
+        .filter((i) => !i.isAllDay)
+        .sort((a, b) => a.sortMs - b.sortMs);
+
+      document.getElementById('today-event-count').textContent = String(timedToday.length);
+
+      const scheduleContainer = document.getElementById('today-schedule');
+      if (timedToday.length === 0) {
+        scheduleContainer.innerHTML =
+          '<div class="empty-state">No events scheduled today.</div>';
+      } else {
+        scheduleContainer.innerHTML = timedToday
+          .map((ev) => {
+            const range =
+              ev.endTime && ev.endTime !== ev.startTime
+                ? `${ev.startTime} – ${ev.endTime}`
+                : ev.startTime;
+            return `
+              <div class="event-row">
+                <span class="event-name">${escapeHtml(ev.title)}</span>
+                <span class="event-time">${escapeHtml(range)}</span>
+              </div>`;
+          })
+          .join('');
+      }
+
+      const weekContainer = document.getElementById('week-ahead');
+      const upcomingRows = [];
+
+      for (let offset = 1; offset <= 6; offset++) {
+        const key = addDaysToKey(todayKey, offset);
+        const dayItems = data.items
+          .filter((i) => i.dateKey === key)
+          .sort((a, b) => a.sortMs - b.sortMs);
+        if (dayItems.length === 0) continue;
+
+        const { weekday, monthDay } = formatDayHeader(key);
+        const chips = dayItems
+          .map((item) => {
+            const label = item.isAllDay
+              ? cleanWeekChipTitle(item.title)
+              : `${item.startTime} · ${item.title}`;
+            return `<span class="mini-chip">${escapeHtml(label)}</span>`;
+          })
+          .join('');
+
+        upcomingRows.push(`
+          <div class="day-row">
+            <div>
+              <div class="day-label">${weekday}</div>
+              <div class="day-sub">${monthDay}</div>
+            </div>
+            <div class="day-items">${chips}</div>
+          </div>
+        `);
+      }
+
+      weekContainer.innerHTML =
+        upcomingRows.length > 0
+          ? upcomingRows.join('')
+          : '<div class="empty-state">Nothing scheduled in the next 6 days.</div>';
+    }
+
+    async function loadBoard() {
+      const notice = document.getElementById('sync-notice');
+      const cached = safeGetJson('jccco_board_cache', null);
+      if (cached) {
+        renderBoardData(cached);
+      }
+
+      try {
+        const res = await fetch('/api/events', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data || !Array.isArray(data.items)) {
+          throw new Error('Invalid events payload');
+        }
+
+        safeSetJson('jccco_board_cache', data);
+        notice.style.display = 'none';
+        renderBoardData(data);
+      } catch (err) {
+        console.error('Board refresh error:', err);
+        if (cached) {
+          notice.style.display = 'block';
+        } else {
+          document.getElementById('task-groups').innerHTML =
+            '<div class="empty-state">Could not load tasks right now. Retrying automatically…</div>';
+          document.getElementById('today-schedule').innerHTML =
+            '<div class="empty-state">Retrying today\'s events…</div>';
+          document.getElementById('week-ahead').innerHTML =
+            '<div class="empty-state">Retrying upcoming days…</div>';
+        }
+      }
+    }
+
+    updateClock();
+    setInterval(updateClock, 15000);
+    loadBoard();
+    setInterval(loadBoard, 120000);
+  </script>
+</body>
+</html>
