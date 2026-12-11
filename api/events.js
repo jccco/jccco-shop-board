@@ -1,8 +1,11 @@
 const ical = require('node-ical');
 
-// Set ICAL_URL in Vercel Environment Variables (or paste your public .ics link here as fallback)
-const ICAL_URL = process.env.ICAL_URL || 'https://calendar.google.com/calendar/embed?src=johnsoncitycoffeeco%40gmail.com&ctz=America%2FChicago';
+const ICAL_URL = process.env.ICAL_URL || 'PASTE_YOUR_PUBLIC_ICS_URL_HERE';
 const TIMEZONE = process.env.SHOP_TIMEZONE || 'America/Chicago';
+const CACHE_TTL_MS = 90 * 1000;
+
+let cachedPayload = null;
+let cachedAt = 0;
 
 function getDateKeyInTz(date, timeZone) {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -16,7 +19,6 @@ function getDateKeyInTz(date, timeZone) {
 }
 
 function getAllDayDateKey(date) {
-  // All-day ICS dates represent floating local calendar dates
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
@@ -36,14 +38,49 @@ function formatTimeInTz(date, timeZone) {
     .replace(' PM', 'pm');
 }
 
+async function fetchIcsWithRetry(url, retries = 2) {
+  let lastError;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      const response = await fetch(url, {
+        signal: controller.signal,
+        headers: { 'User-Agent': 'JCCCo-Shop-Board/1.0' },
+      });
+      clearTimeout(timer);
+
+      if (!response.ok) {
+        throw new Error(`ICS HTTP ${response.status}`);
+      }
+      const text = await response.text();
+      return await ical.async.parseICS(text);
+    } catch (err) {
+      lastError = err;
+      if (attempt < retries) {
+        await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+      }
+    }
+  }
+  throw lastError;
+}
+
 module.exports = async function handler(req, res) {
   try {
     if (!ICAL_URL || ICAL_URL.startsWith('PASTE_')) {
       return res.status(500).json({ error: 'ICAL_URL is not configured.' });
     }
 
-    const data = await ical.async.fromURL(ICAL_URL);
     const now = new Date();
+    if (cachedPayload && now.getTime() - cachedAt < CACHE_TTL_MS) {
+      res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=120');
+      return res.status(200).json({
+        ...cachedPayload,
+        todayKey: getDateKeyInTz(now, TIMEZONE),
+      });
+    }
+
+    const data = await fetchIcsWithRetry(ICAL_URL);
     const windowStart = new Date(now.getTime() - 24 * 60 * 60 * 1000);
     const windowEnd = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
 
@@ -116,6 +153,9 @@ module.exports = async function handler(req, res) {
       }
     }
 
+    cachedPayload = { timeZone: TIMEZONE, items };
+    cachedAt = now.getTime();
+
     res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=120');
     return res.status(200).json({
       timeZone: TIMEZONE,
@@ -123,6 +163,13 @@ module.exports = async function handler(req, res) {
       items,
     });
   } catch (err) {
+    if (cachedPayload) {
+      return res.status(200).json({
+        ...cachedPayload,
+        todayKey: getDateKeyInTz(new Date(), TIMEZONE),
+        stale: true,
+      });
+    }
     return res.status(500).json({ error: err.message });
   }
 };
