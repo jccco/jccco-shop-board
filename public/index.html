@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Johnson City Coffee Co. — Daily Operations Board</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #FAF7F2;
+      --surface: #FFFFFF;
+      --surface-muted: #F3EDE4;
+      --border: #E6DDD0;
+      --text: #1F1B18;
+      --text-muted: #6E655E;
+      --accent: #8C4A27;
+      --accent-soft: #F3E5DC;
+      --badge-bg: #EFE8DE;
+      --shadow: 0 2px 10px rgba(31, 27, 24, 0.04);
+    }
+    body.dark {
+      --bg: #171412;
+      --surface: #221E1B;
+      --surface-muted: #2B2622;
+      --border: #38312C;
+      --text: #F5EFE8;
+      --text-muted: #A89E96;
+      --accent: #D98A5B;
+      --accent-soft: #36251C;
+      --badge-bg: #302A25;
+      --shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .board {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      padding: 20px 28px 24px;
+      gap: 18px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+      flex-shrink: 0;
+    }
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+    }
+    .brand h1 {
+      font-family: 'Fraunces', Georgia, serif;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .brand .subtitle {
+      font-size: 14px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .clock-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 16px;
+    }
+    #date-display {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    #time-display {
+      font-size: 28px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .split {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 22px;
+      flex: 1;
+      min-height: 0;
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .panel-title {
+      font-family: 'Fraunces', Georgia, serif;
+      font-size: 21px;
+      font-weight: 600;
+    }
+    .count-pill {
+      font-size: 13px;
+      font-weight: 700;
+      background: var(--badge-bg);
+      color: var(--text-muted);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .task-groups {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .group-card {
+      background: var(--surface-muted);
+      border-radius: 13px;
+      padding: 13px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .group-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .task-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .task-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      font-size: 16px;
+      font-weight: 500;
+      line-height: 1.32;
+    }
+    .checkbox-box {
+      width: 17px;
+      height: 17px;
+      border: 2px solid var(--accent);
+      border-radius: 5px;
+      margin-top: 2px;
+      flex-shrink: 0;
+    }
+    .right-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-height: 0;
+    }
+    .schedule-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+    }
+    .event-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--surface-muted);
+      border-left: 4px solid var(--accent);
+      border-radius: 11px;
+      padding: 11px 14px;
+    }
+    .event-time {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--accent);
+      min-width: 128px;
+      font-variant-numeric: tabular-nums;
+    }
+    .event-name {
+      font-size: 17px;
+      font-weight: 600;
+    }
+    .week-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+    }
+    .day-row {
+      display: grid;
+      grid-template-columns: 115px 1fr;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: var(--surface-muted);
+      align-items: start;
+    }
+    .day-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .day-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .day-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .mini-chip {
+      font-size: 14px;
+      font-weight: 500;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 8px;
+    }
+    .empty-state {
+      font-size: 15px;
+      color: var(--text-muted);
+      font-style: italic;
+      padding: 6px 2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="board">
+    <header>
+      <div class="brand">
+        <h1>Johnson City Coffee Co.</h1>
+        <span class="subtitle">Daily Shop Board</span>
+      </div>
+      <div class="clock-wrap">
+        <span id="date-display">Loading...</span>
+        <span id="time-display"></span>
+      </div>
+    </header>
+
+    <main class="split">
+      <!-- Left Column: Today's Tasks & Checklists -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">Today's Checklists &amp; Tasks</h2>
+          <span class="count-pill" id="task-count">0 items</span>
+        </div>
+        <div class="task-groups" id="task-groups"></div>
+      </section>
+
+      <!-- Right Column: Timed Schedule + Week Ahead -->
+      <div class="right-stack">
+        <section class="panel" style="flex: 0.95;">
+          <div class="panel-header">
+            <h2 class="panel-title">Today's Timed Schedule</h2>
+            <span class="count-pill" id="today-event-count">0 events</span>
+          </div>
+          <div class="schedule-list" id="today-schedule"></div>
+        </section>
+
+        <section class="panel" style="flex: 1.15;">
+          <div class="panel-header">
+            <h2 class="panel-title">Week Ahead</h2>
+            <span class="count-pill">Next 6 Days</span>
+          </div>
+          <div class="week-list" id="week-ahead"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    if (new URLSearchParams(window.location.search).get('theme') === 'dark') {
+      document.body.classList.add('dark');
+    }
+
+    const CATEGORIES = [
+      { key: 'open', label: '☕ Open', prefixes: ['☕'] },
+      { key: 'midday', label: '☀️ Mid-Day', prefixes: ['☀️', '☀'] },
+      { key: 'close', label: '🌙 Close', prefixes: ['🌙'] },
+      { key: 'orders', label: '📦 Orders', prefixes: ['📦'] },
+      { key: 'maintenance', label: '🔧 Maintenance', prefixes: ['🔧'] },
+      { key: 'deepclean', label: '🧹 Deep Clean', prefixes: ['🧹'] },
+      { key: 'downtime', label: '⏰ Downtime', prefixes: ['⏰'] },
+      { key: 'general', label: '📌 Shop Tasks', prefixes: ['📌'] },
+    ];
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('date-display').textContent = now.toLocaleDateString('en-US', {
+        weekday: 'long',
+        month: 'short',
+        day: 'numeric',
+      });
+      document.getElementById('time-display').textContent = now.toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+    }
+
+    function categorizeTask(title) {
+      const trimmed = title.trim();
+      for (const cat of CATEGORIES) {
+        for (const prefix of cat.prefixes) {
+          if (trimmed.startsWith(prefix)) {
+            return {
+              category: cat,
+              cleanText: trimmed.slice(prefix.length).trim(),
+            };
+          }
+        }
+      }
+      return {
+        category: CATEGORIES[CATEGORIES.length - 1],
+        cleanText: trimmed,
+      };
+    }
+
+    function formatDayHeader(dateKey) {
+      const [y, m, d] = dateKey.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      return {
+        weekday: dt.toLocaleDateString('en-US', { weekday: 'short' }),
+        monthDay: dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      };
+    }
+
+    function addDaysToKey(dateKey, offset) {
+      const [y, m, d] = dateKey.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + offset);
+      const yy = dt.getFullYear();
+      const mm = String(dt.getMonth() + 1).padStart(2, '0');
+      const dd = String(dt.getDate()).padStart(2, '0');
+      return `${yy}-${mm}-${dd}`;
+    }
+
+    async function loadBoard() {
+      try {
+        const res = await fetch('/api/events');
+        const data = await res.json();
+        if (!data.items) return;
+
+        const todayKey = data.todayKey;
+        const todayItems = data.items.filter((i) => i.dateKey === todayKey);
+
+        // 1. Today's Tasks (All-day events)
+        const todayTasks = todayItems.filter((i) => i.isAllDay);
+        document.getElementById('task-count').textContent =
+          `${todayTasks.length} ${todayTasks.length === 1 ? 'item' : 'items'}`;
+
+        const grouped = new Map();
+        for (const cat of CATEGORIES) grouped.set(cat.key, []);
+
+        for (const task of todayTasks) {
+          const { category, cleanText } = categorizeTask(task.title);
+          grouped.get(category.key).push(cleanText);
+        }
+
+        const groupsContainer = document.getElementById('task-groups');
+        groupsContainer.innerHTML = '';
+
+        let renderedGroups = 0;
+        for (const cat of CATEGORIES) {
+          const list = grouped.get(cat.key);
+          if (!list || list.length === 0) continue;
+          renderedGroups++;
+
+          const card = document.createElement('div');
+          card.className = 'group-card';
+          card.innerHTML = `
+            <div class="group-title">${cat.label}</div>
+            <ul class="task-list">
+              ${list
+                .map(
+                  (txt) => `
+                <li class="task-item">
+                  <span class="checkbox-box"></span>
+                  <span>${txt}</span>
+                </li>`
+                )
+                .join('')}
+            </ul>
+          `;
+          groupsContainer.appendChild(card);
+        }
+
+        if (renderedGroups === 0) {
+          groupsContainer.innerHTML =
+            '<div class="empty-state">All tasks checked off for today!</div>';
+        }
+
+        // 2. Today's Timed Schedule (Events with start/end times)
+        const timedToday = todayItems
+          .filter((i) => !i.isAllDay)
+          .sort((a, b) => a.sortMs - b.sortMs);
+
+        document.getElementById('today-event-count').textContent =
+          `${timedToday.length} ${timedToday.length === 1 ? 'event' : 'events'}`;
+
+        const scheduleContainer = document.getElementById('today-schedule');
+        if (timedToday.length === 0) {
+          scheduleContainer.innerHTML =
+            '<div class="empty-state">No timed events scheduled today.</div>';
+        } else {
+          scheduleContainer.innerHTML = timedToday
+            .map((ev) => {
+              const range =
+                ev.endTime && ev.endTime !== ev.startTime
+                  ? `${ev.startTime} – ${ev.endTime}`
+                  : ev.startTime;
+              return `
+                <div class="event-row">
+                  <span class="event-time">${range}</span>
+                  <span class="event-name">${ev.title}</span>
+                </div>`;
+            })
+            .join('');
+        }
+
+        // 3. Week Ahead (Next 6 days)
+        const weekContainer = document.getElementById('week-ahead');
+        const upcomingRows = [];
+
+        for (let offset = 1; offset <= 6; offset++) {
+          const key = addDaysToKey(todayKey, offset);
+          const dayItems = data.items
+            .filter((i) => i.dateKey === key)
+            .sort((a, b) => a.sortMs - b.sortMs);
+          if (dayItems.length === 0) continue;
+
+          const { weekday, monthDay } = formatDayHeader(key);
+          const chips = dayItems
+            .map((item) => {
+              const label = item.isAllDay
+                ? item.title
+                : `${item.startTime} · ${item.title}`;
+              return `<span class="mini-chip">${label}</span>`;
+            })
+            .join('');
+
+          upcomingRows.push(`
+            <div class="day-row">
+              <div>
+                <div class="day-label">${weekday}</div>
+                <div class="day-sub">${monthDay}</div>
+              </div>
+              <div class="day-items">${chips}</div>
+            </div>
+          `);
+        }
+
+        weekContainer.innerHTML =
+          upcomingRows.length > 0
+            ? upcomingRows.join('')
+            : '<div class="empty-state">Nothing scheduled in the next 6 days.</div>';
+      } catch (err) {
+        console.error('Board refresh error:', err);
+      }
+    }
+
+    updateClock();
+    setInterval(updateClock, 15000);
+    loadBoard();
+    setInterval(loadBoard, 120000);
+  </script>
+</body>
+</html>
