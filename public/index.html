@@ -50,7 +50,6 @@
       gap: 16px;
     }
 
-    /* Top Bar matching JCCCo Inventory Ordering header */
     header {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -104,10 +103,9 @@
     #time-display {
       font-size: 20px;
       font-weight: 700;
-      color: var(--text);
+      color: #FFFFFF;
       font-variant-numeric: tabular-nums;
       background: var(--blue);
-      color: #FFFFFF;
       padding: 4px 12px;
       border-radius: 8px;
     }
@@ -169,7 +167,6 @@
       color: var(--blue);
     }
 
-    /* Task Cards */
     .task-groups {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -266,7 +263,6 @@
       line-height: 1.35;
     }
 
-    /* Right Column: Timed Events + Week Ahead */
     .right-stack {
       display: flex;
       flex-direction: column;
@@ -382,7 +378,7 @@
     <header>
       <div class="brand">
         <h1>JCCCo Daily Board</h1>
-        <span class="header-pill">Shop Operations</span>
+        <span class="header-pill">Shop Operations · CT</span>
       </div>
       <div class="clock-wrap">
         <span id="date-display">Loading...</span>
@@ -433,6 +429,8 @@
   </div>
 
   <script>
+    let activeTimeZone = 'America/Chicago';
+
     const CATEGORIES = [
       { key: 'open', label: '☕ Open', prefixes: ['☕'], stripWords: ['open', 'opening'] },
       { key: 'midday', label: '☀️ Mid-Day', prefixes: ['☀️', '☀'], stripWords: ['mid-day', 'midday', 'mid day'] },
@@ -470,11 +468,13 @@
     function updateClock() {
       const now = new Date();
       document.getElementById('date-display').textContent = now.toLocaleDateString('en-US', {
+        timeZone: activeTimeZone,
         weekday: 'short',
         month: 'short',
         day: 'numeric',
       });
       document.getElementById('time-display').textContent = now.toLocaleTimeString('en-US', {
+        timeZone: activeTimeZone,
         hour: 'numeric',
         minute: '2-digit',
       });
@@ -514,24 +514,31 @@
 
     function formatDayHeader(dateKey) {
       const [y, m, d] = dateKey.split('-').map(Number);
-      const dt = new Date(y, m - 1, d);
+      const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
       return {
-        weekday: dt.toLocaleDateString('en-US', { weekday: 'short' }),
-        monthDay: dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        weekday: dt.toLocaleDateString('en-US', { timeZone: activeTimeZone, weekday: 'short' }),
+        monthDay: dt.toLocaleDateString('en-US', { timeZone: activeTimeZone, month: 'short', day: 'numeric' }),
       };
     }
 
     function addDaysToKey(dateKey, offset) {
       const [y, m, d] = dateKey.split('-').map(Number);
-      const dt = new Date(y, m - 1, d + offset);
-      const yy = dt.getFullYear();
-      const mm = String(dt.getMonth() + 1).padStart(2, '0');
-      const dd = String(dt.getDate()).padStart(2, '0');
-      return `${yy}-${mm}-${dd}`;
+      const dt = new Date(Date.UTC(y, m - 1, d + offset, 12, 0, 0));
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: activeTimeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).formatToParts(dt);
+      const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+      return `${map.year}-${map.month}-${map.day}`;
     }
 
     function renderBoardData(data) {
       if (!data || !Array.isArray(data.items)) return;
+
+      activeTimeZone = data.timeZone || 'America/Chicago';
+      updateClock();
 
       const todayKey = data.todayKey;
       const todayItems = data.items.filter((i) => i.dateKey === todayKey);
