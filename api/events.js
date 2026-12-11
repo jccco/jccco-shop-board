@@ -38,6 +38,73 @@ function formatTimeInTz(date, timeZone) {
     .replace(' PM', 'pm');
 }
 
+function getTzOffsetMs(utcDate, timeZone) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).formatToParts(utcDate);
+  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  const hour = map.hour === '24' ? '00' : map.hour;
+  const asIfUtc = Date.UTC(
+    Number(map.year),
+    Number(map.month) - 1,
+    Number(map.day),
+    Number(hour),
+    Number(map.minute),
+    Number(map.second)
+  );
+  return asIfUtc - utcDate.getTime();
+}
+
+// Converts a wall-clock time (year, month, day, hour, minute, second) in `timeZone` to a real UTC Date
+function wallTimeInTzToDate(y, m, d, hr, min, sec, timeZone) {
+  const utcGuess = new Date(Date.UTC(y, m - 1, d, hr, min, sec));
+  const offset1 = getTzOffsetMs(utcGuess, timeZone);
+  const adjusted1 = new Date(utcGuess.getTime() - offset1);
+  const offset2 = getTzOffsetMs(adjusted1, timeZone);
+  return offset1 === offset2
+    ? adjusted1
+    : new Date(utcGuess.getTime() - offset2);
+}
+
+// Re-anchors an rrule occurrence onto the event's original wall-clock time in its TZID timezone
+function normalizeOccurrenceStart(occDate, evStart, tz) {
+  if (!tz || !evStart) return occDate;
+  const occParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'UTC',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(occDate);
+  const occMap = Object.fromEntries(occParts.map((p) => [p.type, p.value]));
+
+  const startParts = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).formatToParts(evStart);
+  const startMap = Object.fromEntries(startParts.map((p) => [p.type, p.value]));
+  const hr = startMap.hour === '24' ? 0 : Number(startMap.hour);
+
+  return wallTimeInTzToDate(
+    Number(occMap.year),
+    Number(occMap.month),
+    Number(occMap.day),
+    hr,
+    Number(startMap.minute),
+    Number(startMap.second),
+    tz
+  );
+}
+
 async function fetchIcsWithRetry(url, retries = 2) {
   let lastError;
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -91,13 +158,20 @@ module.exports = async function handler(req, res) {
       if (!ev || ev.type !== 'VEVENT' || !ev.summary) continue;
 
       const isAllDay = ev.datetype === 'date';
+      const evTz = (ev.start && ev.start.tz) || TIMEZONE;
 
       if (ev.rrule) {
         const occurrences = ev.rrule.between(windowStart, windowEnd, true);
         const durationMs =
           ev.end && ev.start ? ev.end.getTime() - ev.start.getTime() : 0;
 
-        for (const occStart of occurrences) {
+        for (const rawOccStart of occurrences) {
+          const occStart = isAllDay
+            ? rawOccStart
+            : normalizeOccurrenceStart(rawOccStart, ev.start, evTz);
+
+          if (occStart < windowStart || occStart > windowEnd) continue;
+
           const exKey = occStart.toISOString().slice(0, 10);
           if (ev.exdate && Object.keys(ev.exdate).some((k) => k.startsWith(exKey))) {
             continue;
