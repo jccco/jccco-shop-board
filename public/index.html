@@ -101,6 +101,39 @@
       flex-shrink: 0;
     }
 
+    .last-updated {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .refresh-btn {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: var(--surface-pill);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .refresh-btn:hover,
+    .refresh-btn:active {
+      background: var(--border);
+      color: var(--text);
+    }
+
+    .refresh-btn.loading {
+      opacity: 0.6;
+      pointer-events: none;
+    }
+
     #date-display {
       font-size: 13px;
       font-weight: 600;
@@ -587,6 +620,10 @@
         <span class="header-pill">Shop Operations · CT</span>
       </div>
       <div class="clock-wrap">
+        <span class="last-updated" id="last-updated"></span>
+        <button class="refresh-btn" id="refresh-btn" type="button" aria-label="Refresh board">
+          ↻ Refresh
+        </button>
         <span id="date-display">Loading...</span>
         <span id="time-display">--:--</span>
       </div>
@@ -652,6 +689,9 @@
     let activeTimeZone = 'America/Chicago';
     let latestBoardData = null;
     let completedSet = new Set();
+    let isRefreshing = false;
+
+    const REFRESH_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 
     const CATEGORIES = [
       { key: 'open', label: '☕ Open', prefixes: ['☕'], stripWords: ['open', 'opening'] },
@@ -788,6 +828,17 @@
         day: 'numeric',
       });
       document.getElementById('time-display').textContent = now.toLocaleTimeString('en-US', {
+        timeZone: activeTimeZone,
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+    }
+
+    function setLastUpdated() {
+      const el = document.getElementById('last-updated');
+      if (!el) return;
+      const now = new Date();
+      el.textContent = 'Updated ' + now.toLocaleTimeString('en-US', {
         timeZone: activeTimeZone,
         hour: 'numeric',
         minute: '2-digit',
@@ -1032,14 +1083,20 @@
     }
 
     async function loadBoard() {
+      if (isRefreshing) return;
+      isRefreshing = true;
+
+      const btn = document.getElementById('refresh-btn');
       const notice = document.getElementById('sync-notice');
+      if (btn) btn.classList.add('loading');
+
       const cached = safeGetJson('jccco_board_cache', null);
-      if (cached) {
+      if (cached && !latestBoardData) {
         renderBoardData(cached);
       }
 
       try {
-        const res = await fetch('/api/events', { cache: 'no-store' });
+        const res = await fetch(`/api/events?_=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (!data || !Array.isArray(data.items)) {
@@ -1049,6 +1106,7 @@
         safeSetJson('jccco_board_cache', data);
         notice.style.display = 'none';
         renderBoardData(data);
+        setLastUpdated();
       } catch (err) {
         console.error('Board refresh error:', err);
         if (cached) {
@@ -1061,13 +1119,36 @@
           document.getElementById('week-ahead').innerHTML =
             '<div class="empty-state">Retrying upcoming days…</div>';
         }
+      } finally {
+        isRefreshing = false;
+        if (btn) btn.classList.remove('loading');
       }
     }
+
+    document.getElementById('refresh-btn').addEventListener('click', loadBoard);
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        updateClock();
+        loadBoard();
+      }
+    });
+
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted) {
+        updateClock();
+        loadBoard();
+      }
+    });
+
+    window.addEventListener('online', () => {
+      loadBoard();
+    });
 
     updateClock();
     setInterval(updateClock, 15000);
     loadBoard();
-    setInterval(loadBoard, 120000);
+    setInterval(loadBoard, REFRESH_INTERVAL_MS);
   </script>
 </body>
 </html>
